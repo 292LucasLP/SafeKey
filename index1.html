@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SafeKey — Generador y auditor de contraseñas</title>
+<meta name="description" content="Genera contraseñas seguras y comprueba si las tuyas han sido filtradas. Todo en tu navegador, nada se envía a ningún servidor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,700;9..144,900&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0a0a0a;
+    --paper: #fafaf7;
+    --paper-2: #f0eee6;
+    --line-soft: #d8d4c8;
+    --muted: #6b6b66;
+    --accent: #c8362a;
+    --good: #1f5132;
+    --warn: #8a5a00;
+    --bad: #c8362a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--paper); color: var(--ink); font-family: 'Inter', sans-serif; min-height: 100vh; line-height: 1.5; }
+  body { padding: 32px 24px 80px; }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding-bottom: 20px; border-bottom: 1.5px solid var(--ink); }
+  .meta { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .meta.right { text-align: right; }
+  .logo { font-family: 'Fraunces', serif; font-weight: 900; font-size: 24px; letter-spacing: -0.02em; }
+  .logo .dot { color: var(--accent); }
+  .sub-bar { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--ink); font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 48px; }
+  .hero { margin-bottom: 40px; }
+  h1 { font-family: 'Fraunces', serif; font-weight: 300; font-size: clamp(40px, 7vw, 72px); line-height: 0.95; letter-spacing: -0.03em; margin-bottom: 20px; }
+  h1 em { font-style: italic; font-weight: 500; }
+  .lede { font-size: 16px; line-height: 1.55; border-left: 2px solid var(--ink); padding-left: 18px; max-width: 540px; }
+  .tabs { display: flex; border-bottom: 1.5px solid var(--ink); margin-bottom: 32px; }
+  .tab { flex: 1; background: transparent; border: none; border-bottom: 3px solid transparent; padding: 16px 8px; font-family: 'Fraunces', serif; font-size: 20px; font-weight: 500; color: var(--muted); cursor: pointer; transition: all 0.15s ease; margin-bottom: -1.5px; }
+  .tab:hover { color: var(--ink); }
+  .tab.active { color: var(--ink); border-bottom-color: var(--ink); font-style: italic; }
+  .tab-num { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: var(--muted); margin-right: 8px; font-style: normal; }
+  .panel { display: none; }
+  .panel.active { display: block; animation: fadeIn 0.25s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  .output { background: var(--ink); color: var(--paper); padding: 24px; margin-bottom: 24px; }
+  .output-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; opacity: 0.6; margin-bottom: 12px; }
+  .password { font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 500; word-break: break-all; letter-spacing: 0.02em; line-height: 1.4; user-select: all; min-height: 32px; }
+  .output-actions { display: flex; gap: 8px; margin-top: 16px; }
+  .btn-ghost { background: transparent; border: 1px solid rgba(250,250,247,0.3); color: var(--paper); font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; padding: 8px 14px; cursor: pointer; transition: all 0.15s ease; }
+  .btn-ghost:hover { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+  .alternatives { margin-bottom: 32px; }
+  .alternatives-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+  .alt-list { display: flex; flex-direction: column; gap: 4px; }
+  .alt { font-family: 'JetBrains Mono', monospace; font-size: 14px; padding: 10px 14px; background: var(--paper-2); border: 1px solid var(--line-soft); cursor: pointer; transition: all 0.12s ease; word-break: break-all; text-align: left; color: var(--ink); }
+  .alt:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .controls { display: flex; flex-direction: column; gap: 24px; padding: 24px; border: 1px solid var(--line-soft); background: var(--paper-2); }
+  .control-row { display: flex; flex-direction: column; gap: 10px; }
+  .control-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; }
+  .control-label .val { font-family: 'JetBrains Mono', monospace; color: var(--ink); font-weight: 700; }
+  input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 2px; background: var(--line-soft); outline: none; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; background: var(--ink); cursor: pointer; border-radius: 0; }
+  input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; background: var(--ink); cursor: pointer; border: none; border-radius: 0; }
+  .checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+  .check { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--paper); border: 1px solid var(--line-soft); cursor: pointer; transition: all 0.12s ease; font-size: 13px; }
+  .check:hover { border-color: var(--ink); }
+  .check input { appearance: none; -webkit-appearance: none; width: 14px; height: 14px; border: 1.5px solid var(--ink); background: var(--paper); cursor: pointer; position: relative; flex-shrink: 0; }
+  .check input:checked { background: var(--ink); }
+  .check input:checked::after { content: '✓'; position: absolute; top: -3px; left: 1px; color: var(--paper); font-size: 12px; font-weight: bold; }
+  .mode-toggle { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--ink); }
+  .mode-btn { background: transparent; border: none; padding: 12px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; transition: all 0.15s ease; }
+  .mode-btn.active { background: var(--ink); color: var(--paper); }
+  .btn-primary { background: var(--ink); color: var(--paper); border: none; padding: 16px 24px; font-family: 'Fraunces', serif; font-size: 18px; font-style: italic; font-weight: 500; cursor: pointer; transition: all 0.15s ease; width: 100%; display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+  .btn-primary::after { content: '→'; font-style: normal; font-family: 'JetBrains Mono', monospace; transition: transform 0.15s ease; }
+  .btn-primary:hover::after { transform: translateX(4px); }
+  .strength { margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(250,250,247,0.15); }
+  .strength-bar { height: 4px; background: rgba(250,250,247,0.15); margin-bottom: 10px; overflow: hidden; }
+  .strength-fill { height: 100%; transition: width 0.3s ease, background 0.3s ease; }
+  .strength-info { display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.05em; }
+  .strength-info .label { opacity: 0.6; text-transform: uppercase; }
+  .warning-msg { background: #fdf6e3; border: 1px solid var(--warn); color: var(--warn); padding: 12px 16px; margin-bottom: 16px; font-size: 13px; font-family: 'JetBrains Mono', monospace; display: none; }
+  .warning-msg.show { display: block; }
+  .audit-input-wrap { margin-bottom: 24px; }
+  .audit-input { width: 100%; padding: 18px 20px; font-family: 'JetBrains Mono', monospace; font-size: 18px; background: var(--paper-2); border: 1.5px solid var(--ink); color: var(--ink); outline: none; transition: all 0.15s ease; }
+  .audit-input:focus { background: var(--paper); }
+  .audit-input::placeholder { color: var(--muted); opacity: 0.6; }
+  .audit-toggle-vis { margin-top: 8px; display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); cursor: pointer; user-select: none; }
+  .audit-result { border-top: 1px solid var(--line-soft); padding-top: 24px; margin-top: 8px; min-height: 120px; }
+  .result-card { padding: 20px; border: 1.5px solid var(--ink); margin-bottom: 16px; }
+  .result-card.good { border-color: var(--good); background: #eef5ef; }
+  .result-card.warn { border-color: var(--warn); background: #fdf6e3; }
+  .result-card.bad { border-color: var(--bad); background: #fbeeec; }
+  .result-headline { font-family: 'Fraunces', serif; font-size: 22px; font-weight: 500; margin-bottom: 6px; line-height: 1.2; }
+  .result-headline em { font-style: italic; }
+  .result-detail { font-size: 14px; line-height: 1.5; }
+  .result-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 16px; }
+  .stat { background: var(--paper-2); padding: 12px 14px; border: 1px solid var(--line-soft); }
+  .stat-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .stat-val { font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700; }
+  .audit-empty { color: var(--muted); font-style: italic; text-align: center; padding: 20px; font-size: 14px; }
+  .info { margin-top: 64px; padding-top: 32px; border-top: 1.5px solid var(--ink); }
+  .info-title { font-family: 'Fraunces', serif; font-style: italic; font-weight: 300; font-size: 32px; margin-bottom: 24px; }
+  .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 32px; }
+  .info-block { border-left: 2px solid var(--ink); padding-left: 16px; }
+  .info-block-num { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.15em; color: var(--muted); margin-bottom: 8px; }
+  .info-block h3 { font-family: 'Fraunces', serif; font-weight: 500; font-size: 18px; margin-bottom: 8px; }
+  .info-block p { font-size: 14px; line-height: 1.55; }
+  footer { margin-top: 64px; padding-top: 24px; border-top: 1.5px solid var(--ink); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--ink); color: var(--paper); padding: 12px 20px; font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; transition: transform 0.25s ease; z-index: 100; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  @media (max-width: 600px) {
+    body { padding: 20px 16px 60px; }
+    header { grid-template-columns: 1fr; gap: 6px; text-align: center; }
+    .meta.right { text-align: center; }
+    .password { font-size: 18px; }
+    .tab { font-size: 16px; padding: 12px 4px; }
+    .tab-num { display: block; margin-bottom: 2px; margin-right: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header>
+    <div class="meta">v1.0.1 / abril 2026</div>
+    <div class="logo">Safe<span class="dot">·</span>Key</div>
+    <div class="meta right">100% local · 0% servidor</div>
+  </header>
+
+  <div class="sub-bar">
+    <span>Generador y auditor</span>
+    <span>Tu navegador, tu privacidad</span>
+  </div>
+
+  <section class="hero">
+    <h1>Contraseñas <em>fuertes</em>,<br>sin enviar nada.</h1>
+    <p class="lede">Genera contraseñas seguras y comprueba si las tuyas han sido filtradas. Todo el procesamiento ocurre en tu navegador. Tus contraseñas nunca salen de aquí.</p>
+  </section>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="generate"><span class="tab-num">01</span>Generar</button>
+    <button class="tab" data-tab="audit"><span class="tab-num">02</span>Auditar</button>
+  </div>
+
+  <div class="panel active" id="panel-generate">
+    <div class="warning-msg" id="warningMsg">⚠ Selecciona al menos un tipo de carácter</div>
+
+    <div class="output">
+      <div class="output-label">Contraseña principal</div>
+      <div class="password" id="mainPassword">—</div>
+      <div class="output-actions">
+        <button class="btn-ghost" id="copyBtn">Copiar</button>
+        <button class="btn-ghost" id="regenBtn">Otra</button>
+      </div>
+      <div class="strength">
+        <div class="strength-bar"><div class="strength-fill" id="strengthFill" style="width:0%"></div></div>
+        <div class="strength-info">
+          <span class="label" id="strengthLabel">—</span>
+          <span id="strengthEntropy">— bits</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="alternatives">
+      <div class="alternatives-label">— Alternativas (clic para copiar)</div>
+      <div class="alt-list" id="altList"></div>
+    </div>
+
+    <div class="controls">
+      <div class="control-row">
+        <div class="control-label"><span>Modo</span></div>
+        <div class="mode-toggle">
+          <button class="mode-btn active" data-mode="random">Aleatoria</button>
+          <button class="mode-btn" data-mode="memorable">Memorable</button>
+        </div>
+      </div>
+
+      <div class="control-row" id="lengthRow">
+        <div class="control-label">
+          <span>Longitud</span>
+          <span class="val" id="lengthVal">20</span>
+        </div>
+        <input type="range" id="length" min="8" max="64" value="20">
+      </div>
+
+      <div class="control-row" id="charsetRow">
+        <div class="control-label"><span>Caracteres permitidos</span></div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="upper" checked><span>Mayúsculas A-Z</span></label>
+          <label class="check"><input type="checkbox" id="lower" checked><span>Minúsculas a-z</span></label>
+          <label class="check"><input type="checkbox" id="numbers" checked><span>Números 0-9</span></label>
+          <label class="check"><input type="checkbox" id="symbols" checked><span>Símbolos !@#$…</span></label>
+          <label class="check"><input type="checkbox" id="noambig"><span>Evitar l/1/O/0</span></label>
+        </div>
+      </div>
+
+      <div class="control-row" id="memorableRow" style="display:none;">
+        <div class="control-label">
+          <span>Palabras</span>
+          <span class="val" id="wordsVal">3</span>
+        </div>
+        <input type="range" id="words" min="2" max="6" value="3">
+      </div>
+
+      <button class="btn-primary" id="generateBtn">Generar nuevas</button>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-audit">
+    <div class="audit-input-wrap">
+      <input type="password" class="audit-input" id="auditInput" placeholder="Pega o escribe tu contraseña…" autocomplete="off">
+      <label class="audit-toggle-vis"><input type="checkbox" id="toggleVis"> Mostrar contraseña</label>
+    </div>
+    <div class="audit-result" id="auditResult">
+      <div class="audit-empty">Escribe una contraseña para empezar el análisis.</div>
+    </div>
+  </div>
+
+  <section class="info">
+    <h2 class="info-title">¿Cómo funciona?</h2>
+    <div class="info-grid">
+      <div class="info-block">
+        <div class="info-block-num">— 01</div>
+        <h3>Generación local</h3>
+        <p>Usamos crypto.getRandomValues(), la fuente de aleatoriedad criptográfica del navegador. Nada se calcula en servidores externos.</p>
+      </div>
+      <div class="info-block">
+        <div class="info-block-num">— 02</div>
+        <h3>Auditoría privada</h3>
+        <p>Para comprobar filtraciones consultamos Have I Been Pwned con k-anonymity: solo enviamos los primeros 5 caracteres del hash SHA-1 de tu contraseña. Nunca la contraseña ni el hash entero.</p>
+      </div>
+      <div class="info-block">
+        <div class="info-block-num">— 03</div>
+        <h3>Sin guardar nada</h3>
+        <p>SafeKey no almacena, registra ni transmite tus contraseñas. No usamos cookies, ni analítica, ni base de datos.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>SafeKey · Hecho con cuidado</span>
+    <span>Datos vía Have I Been Pwned</span>
+  </footer>
+
+</div>
+
+<div class="toast" id="toast">Copiado</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const CHARS_UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const CHARS_LOWER = 'abcdefghijklmnopqrstuvwxyz';
+  const CHARS_NUMBERS = '0123456789';
+  const CHARS_SYMBOLS = '!@#$%^&*()-_=+[]{};:,.<>?';
+  const AMBIGUOUS_CHARS = 'l1IO0';
+
+  const WORDS = [
+    'casa','sol','luna','mar','rio','luz','arte','paz','sed','red','sur','flor',
+    'rojo','azul','verde','negro','blanco','dorado','plata','tigre','lobo','aguila',
+    'libro','papel','tinta','vela','hoja','rama','nube','viento','lluvia','nieve',
+    'puente','torre','muro','plaza','calle','barco','tren','avion','rueda','llave',
+    'fuego','hielo','tierra','agua','metal','piedra','cristal','seda','lana','oro',
+    'rapido','lento','alto','bajo','fuerte','suave','claro','oscuro','dulce','amargo',
+    'norte','este','oeste','centro','arriba','abajo','dentro','fuera','antes','ahora',
+    'silla','mesa','puerta','techo','roca','arena','sierra','valle','bosque',
+    'pluma','lapiz','goma','regla','clave','codigo','firma','marca','huella','rastro',
+    'manzana','naranja','limon','uva','pera','melon','ciruela','fresa','platano','cereza'
+  ];
+
+  // Entero aleatorio en [0, max). PROTEGIDO contra max <= 0 y contra bucles infinitos.
+  function secureRandomInt(max) {
+    if (!Number.isInteger(max) || max <= 0) return 0;
+    if (max === 1) return 0;
+    const range = 256 - (256 % max);
+    const buf = new Uint8Array(1);
+    let safety = 0;
+    while (safety < 1000) {
+      crypto.getRandomValues(buf);
+      if (buf[0] < range) return buf[0] % max;
+      safety++;
+    }
+    return buf[0] % max;
+  }
+
+  function pickFromString(str) {
+    if (!str || str.length === 0) return '';
+    return str.charAt(secureRandomInt(str.length));
+  }
+
+  function pickFromArray(arr) {
+    if (!arr || arr.length === 0) return '';
+    return arr[secureRandomInt(arr.length)];
+  }
+
+  function removeAmbiguous(str) {
+    let out = '';
+    for (const ch of str) {
+      if (!AMBIGUOUS_CHARS.includes(ch)) out += ch;
+    }
+    return out;
+  }
+
+  function buildPools(opts) {
+    const pools = [];
+    if (opts.upper) {
+      const p = opts.noambig ? removeAmbiguous(CHARS_UPPER) : CHARS_UPPER;
+      if (p.length > 0) pools.push(p);
+    }
+    if (opts.lower) {
+      const p = opts.noambig ? removeAmbiguous(CHARS_LOWER) : CHARS_LOWER;
+      if (p.length > 0) pools.push(p);
+    }
+    if (opts.numbers) {
+      const p = opts.noambig ? removeAmbiguous(CHARS_NUMBERS) : CHARS_NUMBERS;
+      if (p.length > 0) pools.push(p);
+    }
+    if (opts.symbols) {
+      pools.push(CHARS_SYMBOLS);
+    }
+    return pools;
+  }
+
+  function generateRandom(length, opts) {
+    const pools = buildPools(opts);
+    if (pools.length === 0) return '';
+    if (!Number.isInteger(length) || length < 1) return '';
+    const fullPool = pools.join('');
+    if (fullPool.length === 0) return '';
+    const chars = [];
+    for (const pool of pools) {
+      if (chars.length >= length) break;
+      chars.push(pickFromString(pool));
+    }
+    while (chars.length < length) {
+      chars.push(pickFromString(fullPool));
+    }
+    for (let i = chars.length - 1; i > 0; i--) {
+      const j = secureRandomInt(i + 1);
+      const tmp = chars[i]; chars[i] = chars[j]; chars[j] = tmp;
+    }
+    return chars.join('');
+  }
+
+  function capitalize(w) {
+    if (!w) return w;
+    return w.charAt(0).toUpperCase() + w.slice(1);
+  }
+
+  function generateMemorable(numWords) {
+    if (!Number.isInteger(numWords) || numWords < 1) return '';
+    const words = [];
+    for (let i = 0; i < numWords; i++) {
+      words.push(capitalize(pickFromArray(WORDS)));
+    }
+    const num = secureRandomInt(9000) + 1000;
+    const sep = pickFromArray(['-', '.', '_']);
+    return words.join(sep) + sep + num;
+  }
+
+  function estimateEntropy(pwd, opts, mode, numWords) {
+    if (mode === 'memorable') {
+      return Math.round(numWords * Math.log2(WORDS.length) + Math.log2(9000) + Math.log2(3));
+    }
+    let pool = 0;
+    if (opts.upper) pool += opts.noambig ? 24 : 26;
+    if (opts.lower) pool += opts.noambig ? 25 : 26;
+    if (opts.numbers) pool += opts.noambig ? 8 : 10;
+    if (opts.symbols) pool += 25;
+    if (pool <= 0 || !pwd) return 0;
+    return Math.round(pwd.length * Math.log2(pool));
+  }
+
+  function strengthLabel(bits) {
+    if (bits < 40) return { label: 'Débil', color: '#c8362a', pct: 25 };
+    if (bits < 60) return { label: 'Aceptable', color: '#8a5a00', pct: 50 };
+    if (bits < 80) return { label: 'Fuerte', color: '#1f5132', pct: 75 };
+    return { label: 'Muy fuerte', color: '#1f5132', pct: 100 };
+  }
+
+  let currentMode = 'random';
+
+  const els = {
+    mainPassword: document.getElementById('mainPassword'),
+    altList: document.getElementById('altList'),
+    length: document.getElementById('length'),
+    lengthVal: document.getElementById('lengthVal'),
+    words: document.getElementById('words'),
+    wordsVal: document.getElementById('wordsVal'),
+    upper: document.getElementById('upper'),
+    lower: document.getElementById('lower'),
+    numbers: document.getElementById('numbers'),
+    symbols: document.getElementById('symbols'),
+    noambig: document.getElementById('noambig'),
+    generateBtn: document.getElementById('generateBtn'),
+    copyBtn: document.getElementById('copyBtn'),
+    regenBtn: document.getElementById('regenBtn'),
+    strengthFill: document.getElementById('strengthFill'),
+    strengthLabel: document.getElementById('strengthLabel'),
+    strengthEntropy: document.getElementById('strengthEntropy'),
+    lengthRow: document.getElementById('lengthRow'),
+    charsetRow: document.getElementById('charsetRow'),
+    memorableRow: document.getElementById('memorableRow'),
+    toast: document.getElementById('toast'),
+    warningMsg: document.getElementById('warningMsg')
+  };
+
+  function getOpts() {
+    return {
+      upper: els.upper.checked,
+      lower: els.lower.checked,
+      numbers: els.numbers.checked,
+      symbols: els.symbols.checked,
+      noambig: els.noambig.checked
+    };
+  }
+
+  function generateOne() {
+    if (currentMode === 'memorable') {
+      return generateMemorable(parseInt(els.words.value) || 3);
+    }
+    return generateRandom(parseInt(els.length.value) || 20, getOpts());
+  }
+
+  function refresh() {
+    const opts = getOpts();
+    if (currentMode === 'random' && !opts.upper && !opts.lower && !opts.numbers && !opts.symbols) {
+      els.warningMsg.classList.add('show');
+      els.mainPassword.textContent = '—';
+      els.altList.innerHTML = '';
+      els.strengthFill.style.width = '0%';
+      els.strengthLabel.textContent = '—';
+      els.strengthEntropy.textContent = '— bits';
+      return;
+    }
+    els.warningMsg.classList.remove('show');
+
+    let main = '';
+    try { main = generateOne(); } catch (err) { console.error(err); main = ''; }
+    els.mainPassword.textContent = main || '—';
+
+    const numWords = parseInt(els.words.value) || 3;
+    const bits = main ? estimateEntropy(main, opts, currentMode, numWords) : 0;
+    const s = strengthLabel(bits);
+    els.strengthFill.style.width = s.pct + '%';
+    els.strengthFill.style.background = s.color;
+    els.strengthLabel.textContent = s.label;
+    els.strengthEntropy.textContent = bits + ' bits de entropía';
+
+    els.altList.innerHTML = '';
+    for (let i = 0; i < 4; i++) {
+      let alt = '';
+      try { alt = generateOne(); } catch (e) {}
+      if (!alt) continue;
+      const btn = document.createElement('button');
+      btn.className = 'alt';
+      btn.textContent = alt;
+      btn.addEventListener('click', () => copyToClipboard(alt));
+      els.altList.appendChild(btn);
+    }
+  }
+
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      tab.classList.add('active');
+      const target = document.getElementById('panel-' + tab.dataset.tab);
+      if (target) target.classList.add('active');
+    });
+  });
+
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentMode = btn.dataset.mode;
+      if (currentMode === 'memorable') {
+        els.lengthRow.style.display = 'none';
+        els.charsetRow.style.display = 'none';
+        els.memorableRow.style.display = 'flex';
+        els.warningMsg.classList.remove('show');
+      } else {
+        els.lengthRow.style.display = 'flex';
+        els.charsetRow.style.display = 'flex';
+        els.memorableRow.style.display = 'none';
+      }
+      refresh();
+    });
+  });
+
+  els.length.addEventListener('input', () => { els.lengthVal.textContent = els.length.value; refresh(); });
+  els.words.addEventListener('input', () => { els.wordsVal.textContent = els.words.value; refresh(); });
+  ['upper','lower','numbers','symbols','noambig'].forEach(k => { els[k].addEventListener('change', refresh); });
+  els.generateBtn.addEventListener('click', refresh);
+  els.regenBtn.addEventListener('click', refresh);
+  els.copyBtn.addEventListener('click', () => {
+    const txt = els.mainPassword.textContent;
+    if (txt && txt !== '—') copyToClipboard(txt);
+  });
+
+  function copyToClipboard(text) {
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast('Copiado')).catch(() => fallbackCopy(text));
+    } else {
+      fallbackCopy(text);
+    }
+  }
+
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed'; ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); showToast('Copiado'); }
+    catch (e) { showToast('Error al copiar'); }
+    document.body.removeChild(ta);
+  }
+
+  function showToast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.add('show');
+    setTimeout(() => els.toast.classList.remove('show'), 1500);
+  }
+
+  refresh();
+
+  const auditInput = document.getElementById('auditInput');
+  const auditResult = document.getElementById('auditResult');
+  const toggleVis = document.getElementById('toggleVis');
+
+  toggleVis.addEventListener('change', () => {
+    auditInput.type = toggleVis.checked ? 'text' : 'password';
+  });
+
+  let auditTimeout = null;
+  let lastAudited = '';
+
+  auditInput.addEventListener('input', () => {
+    clearTimeout(auditTimeout);
+    const val = auditInput.value;
+    if (!val) {
+      auditResult.innerHTML = '<div class="audit-empty">Escribe una contraseña para empezar el análisis.</div>';
+      return;
+    }
+    showLocalAnalysis(val);
+    auditTimeout = setTimeout(() => {
+      if (val !== lastAudited) {
+        lastAudited = val;
+        checkPwned(val);
+      }
+    }, 600);
+  });
+
+  function analyzeLocal(pwd) {
+    const len = pwd.length;
+    const hasUpper = /[A-Z]/.test(pwd);
+    const hasLower = /[a-z]/.test(pwd);
+    const hasNum = /[0-9]/.test(pwd);
+    const hasSym = /[^A-Za-z0-9]/.test(pwd);
+    let pool = 0;
+    if (hasUpper) pool += 26;
+    if (hasLower) pool += 26;
+    if (hasNum) pool += 10;
+    if (hasSym) pool += 25;
+    const bits = pool > 0 ? Math.round(len * Math.log2(pool)) : 0;
+    return { len, hasUpper, hasLower, hasNum, hasSym, bits };
+  }
+
+  function timeToCrack(bits) {
+    const guesses = Math.pow(2, bits) / 2;
+    const seconds = guesses / 1e10;
+    if (seconds < 1) return 'instantáneo';
+    if (seconds < 60) return Math.round(seconds) + ' segundos';
+    if (seconds < 3600) return Math.round(seconds / 60) + ' minutos';
+    if (seconds < 86400) return Math.round(seconds / 3600) + ' horas';
+    if (seconds < 31536000) return Math.round(seconds / 86400) + ' días';
+    if (seconds < 31536000 * 1000) return Math.round(seconds / 31536000) + ' años';
+    if (seconds < 31536000 * 1e6) return Math.round(seconds / 31536000 / 1000) + ' mil años';
+    if (seconds < 31536000 * 1e9) return Math.round(seconds / 31536000 / 1e6) + ' millones años';
+    return 'miles de millones de años';
+  }
+
+  function showLocalAnalysis(pwd) {
+    const a = analyzeLocal(pwd);
+    let cardClass = 'warn';
+    let headline = 'Analizando…';
+    let detail = '';
+
+    if (a.bits < 40) {
+      cardClass = 'bad';
+      headline = 'Contraseña <em>débil</em>';
+      detail = 'Esta contraseña es fácil de descifrar. Te recomendamos generar una nueva con más caracteres y variedad.';
+    } else if (a.bits < 60) {
+      cardClass = 'warn';
+      headline = 'Contraseña <em>aceptable</em>';
+      detail = 'No está mal, pero podría ser más fuerte. Considera añadir más longitud o tipos de carácter.';
+    } else if (a.bits < 80) {
+      cardClass = 'good';
+      headline = 'Contraseña <em>fuerte</em>';
+      detail = 'Buena elección. Resistente a la mayoría de ataques.';
+    } else {
+      cardClass = 'good';
+      headline = 'Contraseña <em>muy fuerte</em>';
+      detail = 'Excelente. Tardarían eras en romperla por fuerza bruta.';
+    }
+
+    const variety = [a.hasUpper && 'A', a.hasLower && 'a', a.hasNum && '1', a.hasSym && '#'].filter(Boolean).join(' ') || '—';
+
+    auditResult.innerHTML =
+      '<div class="result-card ' + cardClass + '">' +
+        '<div class="result-headline">' + headline + '</div>' +
+        '<div class="result-detail">' + detail + '</div>' +
+        '<div class="result-stats">' +
+          '<div class="stat"><div class="stat-label">Longitud</div><div class="stat-val">' + a.len + ' caracteres</div></div>' +
+          '<div class="stat"><div class="stat-label">Entropía</div><div class="stat-val">' + a.bits + ' bits</div></div>' +
+          '<div class="stat"><div class="stat-label">Tiempo estimado</div><div class="stat-val">' + timeToCrack(a.bits) + '</div></div>' +
+          '<div class="stat"><div class="stat-label">Variedad</div><div class="stat-val">' + variety + '</div></div>' +
+        '</div>' +
+      '</div>' +
+      '<div id="pwnedSlot" class="result-card warn">' +
+        '<div class="result-headline">Comprobando filtraciones…</div>' +
+        '<div class="result-detail">Consultando Have I Been Pwned con k-anonymity (no enviamos tu contraseña).</div>' +
+      '</div>';
+  }
+
+  async function sha1Hex(text) {
+    const buf = new TextEncoder().encode(text);
+    const hash = await crypto.subtle.digest('SHA-1', buf);
+    return Array.from(new Uint8Array(hash))
+      .map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+
+  async function checkPwned(pwd) {
+    const slot = document.getElementById('pwnedSlot');
+    if (!slot) return;
+    try {
+      const hash = await sha1Hex(pwd);
+      const prefix = hash.slice(0, 5);
+      const suffix = hash.slice(5);
+      const res = await fetch('https://api.pwnedpasswords.com/range/' + prefix, {
+        headers: { 'Add-Padding': 'true' }
+      });
+      if (!res.ok) throw new Error('API error: ' + res.status);
+      const text = await res.text();
+      const lines = text.split('\n');
+      let count = 0;
+      for (const line of lines) {
+        const parts = line.trim().split(':');
+        if (parts[0] === suffix) { count = parseInt(parts[1]) || 0; break; }
+      }
+      if (auditInput.value !== pwd) return;
+
+      if (count > 0) {
+        slot.className = 'result-card bad';
+        slot.innerHTML =
+          '<div class="result-headline"><em>Filtrada</em> en ' + count.toLocaleString('es-ES') + ' brechas</div>' +
+          '<div class="result-detail">Esta contraseña aparece en bases de datos públicas de filtraciones. <strong>No la uses</strong>, especialmente en cuentas importantes. Genera una nueva.</div>';
+      } else {
+        slot.className = 'result-card good';
+        slot.innerHTML =
+          '<div class="result-headline">No aparece en filtraciones</div>' +
+          '<div class="result-detail">Esta contraseña no se encuentra en las bases de datos públicas de Have I Been Pwned. Eso es buena señal, pero no garantiza que sea fuerte.</div>';
+      }
+    } catch (err) {
+      console.error('Error pwned check:', err);
+      slot.className = 'result-card warn';
+      slot.innerHTML =
+        '<div class="result-headline">No se pudo comprobar</div>' +
+        '<div class="result-detail">Hubo un problema al consultar la base de filtraciones. Comprueba tu conexión e inténtalo de nuevo.</div>';
+    }
+  }
+
+})();
+</script>
+
+</body>
+</html>
